@@ -29,3 +29,7 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+
+# Único modelo que sí se comparte: se entrenó con placas inventadas
+!verificador-placas/modelos/lector_v1.onnx
+*.egg-info/

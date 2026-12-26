@@ -1,15 +1,45 @@
 # Bot trader
 
-Opera en Alpaca usando solo la cuenta simulada (paper).
+Prueba estrategias con precios del pasado y opera **solo en la cuenta simulada (paper) de Alpaca**. No hay opción para usar dinero real.
 
-## Primera versión
+La estrategia incluida es un ejemplo para probar el motor, no una recomendación de inversión.
 
-- Conectarse a la cuenta paper y leer saldo y posiciones
-- Una estrategia sencilla, probada primero con datos históricos
-- Límites fijos: tamaño máximo por operación y pérdida máxima diaria
-- Registro de cada orden y su motivo
+## Probarlo sin cuenta
 
-## Por decidir
+```bash
+cd bot-trader
+python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
+pip install -e ".[dev,alpaca]"
+bot-trader backtest
+pytest
+```
 
-- ¿Qué activos y con qué frecuencia opera?
-- ¿Contra qué se compara el resultado? Por ejemplo, comprar y mantener un ETF.
+## Con la cuenta simulada
+
+Crea una cuenta *Paper Only* en Alpaca y genera sus claves. Cada persona usa las suyas.
+
+```bash
+export ALPACA_API_KEY=...        # en Windows PowerShell: $env:ALPACA_API_KEY="..."
+export ALPACA_SECRET_KEY=...
+bot-trader descargar SPY         # guarda data/SPY.csv
+bot-trader backtest --csv data/SPY.csv
+bot-trader correr SPY            # muestra qué haría
+bot-trader correr SPY --enviar   # envía la orden a la cuenta simulada
+```
+
+## Cómo está hecho
+
+| Archivo | Responsabilidad |
+|---|---|
+| `datos.py` | Leer, validar e inventar precios |
+| `estrategia.py` | Decidir qué parte del capital invertir |
+| `riesgo.py` | Límites que ninguna estrategia puede saltarse |
+| `backtest.py` | Simular el pasado sin mirar el futuro |
+| `broker.py` | Hablar con Alpaca |
+| `bot.py` | Unir todo y anotar cada decisión en `data/diario.jsonl` |
+
+## Límites actuales
+
+- Maneja un activo a la vez, con datos diarios y sin posiciones en corto.
+- El backtest no aplica los límites de `riesgo.py` ni simula falta de liquidez.
+- La conexión con Alpaca se probó con respuestas simuladas, no con una cuenta.

@@ -1,0 +1,29 @@
+{
+  "datos": "placas inventadas (sintetico.py), sin fotos reales",
+  "ejemplos": 40000,
+  "vueltas": 14,
+  "tipos_de_letra": [
+    "Carlito-Bold",
+    "DejaVuSans-Bold",
+    "DejaVuSansCondensed-Bold",
+    "FiraSans-Black",
+    "FreeSansBold",
+    "GilliusADF-Bold",
+    "GilliusADF-BoldCond",
+    "GilliusADFNo2-Cond",
+    "Inter-Bold",
+    "Inter-SemiBold",
+    "InterDisplay-Bold",
+    "LiberationSans-Bold",
+    "Poppins-Bold",
+    "texgyreadventor-bold",
+    "texgyreheros-bold"
+  ],
+  "medido_con": [
+    "FiraSans-SemiBold",
+    "LiberationSansNarrow-Bold",
+    "texgyreheroscn-bold"
+  ],
+  "caracteres_correctos": 0.998,
+  "placas_correctas": 0.9897
+}
