@@ -1,0 +1,12 @@
+{$SITIO} {
+	# Nadie ve nada sin usuario y clave.
+	basic_auth {
+		import usuarios.caddy
+	}
+	encode gzip
+	reverse_proxy finanzas:8000 {
+		# Le dice a la aplicación quién entró. Reemplaza lo que mande el navegador.
+		header_up X-Usuario {http.auth.user.id}
+		header_up -Authorization
+	}
+}

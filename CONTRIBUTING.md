@@ -10,7 +10,7 @@ Nadie sube cambios directo a `main`.
 
 ## Lo que nunca se sube
 
-- Claves o contraseñas. Van en `.env`, que Git ignora.
+- Claves o contraseñas. Van en variables de entorno o en un archivo `.env`, que Git ignora.
 - Movimientos financieros reales. Para pruebas se usan datos inventados.
 - Fotos de placas ni cédulas de personas reales.
 
