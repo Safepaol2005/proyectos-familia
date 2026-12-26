@@ -1,18 +1,20 @@
 # Se usa solo en el servidor, junto con compose.yml.
+#
+# Ahí ya hay un Caddy, el de n8n, que ocupa los puertos 80 y 443. En vez de
+# encender otro, la API entra a su red para que él la publique.
 services:
-  caddy:
-    image: caddy:2
-    environment:
-      SITIO: ${SITIO:?Pon en .env la dirección del sitio}
-    volumes:
-      - ./despliegue/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./despliegue/usuarios.caddy:/etc/caddy/usuarios.caddy:ro
-      - datos_caddy:/data
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on: [finanzas]
-    restart: unless-stopped
+  finanzas:
+    networks:
+      default:
+      proxy:
+        aliases: [familia-finanzas]
+    mem_limit: 256m
 
-volumes:
-  datos_caddy:
+  db:
+    # Sigue solo en la red "default": ni Caddy ni n8n la pueden ver.
+    mem_limit: 384m
+
+networks:
+  proxy:
+    external: true
+    name: ${RED_PROXY:?Pon en .env la red de Docker donde está Caddy}
