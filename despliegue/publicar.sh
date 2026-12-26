@@ -15,7 +15,7 @@ codigo() { curl -s ${CURL_EXTRA:-} -m 10 -o /dev/null -w '%{http_code}' "$@" || 
 curl -sf -m 5 http://127.0.0.1:8000/salud >/dev/null || fallar "finanzas no responde. Corre antes: docker compose up --build -d --wait"
 getent ahostsv4 "$SITIO" >/dev/null || fallar "el DNS de $SITIO todavía no responde. Intenta más tarde."
 ARCHIVO=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/caddy/Caddyfile"}}{{.Source}}{{end}}{{if eq .Destination "/etc/caddy"}}{{.Source}}/Caddyfile{{end}}{{end}}' "$CADDY")
-[ -n "$ARCHIVO" ] && [ -f "$ARCHIVO" ] || fallar "no encontré el Caddyfile de $CADDY"
+[ -n "$ARCHIVO" ] && [ -f "$ARCHIVO" ] || fallar "$CADDY no usa un Caddyfile propio. Corre antes: bash despliegue/preparar-caddy.sh"
 if grep -q "$SITIO" "$ARCHIVO"; then fallar "$SITIO ya está en $ARCHIVO"; fi
 ANTES=$(codigo "$OTRO")
 echo "Caddyfile: $ARCHIVO"

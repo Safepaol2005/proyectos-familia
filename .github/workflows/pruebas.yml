@@ -45,52 +45,68 @@ jobs:
       COMPOSE_FILE: compose.yml:compose.produccion.yml
     steps:
       - uses: actions/checkout@v4
-      - name: Caddy que ya existía, con otro sitio
+      - name: Un n8n de mentira con el mismo Caddy del servidor
         run: |
-          docker network create red-de-n8n
-          printf ':81 {\n\trespond "n8n sigue vivo"\n}\n' > /tmp/Caddyfile
-          docker run -d --name caddy --network red-de-n8n -p 127.0.0.1:8443:443 -p 127.0.0.1:8081:81 \
-            -v /tmp/Caddyfile:/etc/caddy/Caddyfile caddy:2.9-alpine
-          printf 'POSTGRES_PASSWORD=%s\nRED_PROXY=red-de-n8n\n' "$(openssl rand -hex 24)" > .env
+          mkdir /tmp/bot
+          cat > /tmp/bot/docker-compose.yml <<'YML'
+          name: edificio-bot
+          services:
+            caddy:
+              image: caddy:2.9-alpine
+              ports: ["127.0.0.1:8443:443"]
+              command: caddy reverse-proxy --from https://localhost --to n8n:5678
+              volumes: ["caddy_data:/data"]
+            n8n:
+              image: caddy:2.9-alpine
+              command: caddy respond --listen :5678 "n8n sigue vivo"
+          volumes:
+            caddy_data:
+          YML
+          docker compose -f /tmp/bot/docker-compose.yml up -d
+          echo '127.0.0.1 finanzas.localhost' | sudo tee -a /etc/hosts
+          printf 'POSTGRES_PASSWORD=%s\nRED_PROXY=edificio-bot_default\n' "$(openssl rand -hex 24)" > .env
       - run: docker compose up --build --detach --wait --wait-timeout 180
-      - name: Publicar el sitio con el programa de la guía
-        env:
-          SITIO: localhost
-          URL: https://localhost:8443
-          OTRO: http://127.0.0.1:8081
-          CADDY: caddy
-          CURL_EXTRA: -k
+      - name: Preparar Caddy, primero con un error y luego bien
+        env: { DIR: /tmp/bot, BOT: localhost, OTRO: "https://localhost:8443", CURL_EXTRA: -k }
+        run: |
+          set -x
+          n8n=$(docker inspect -f '{{.State.StartedAt}}' edificio-bot-n8n-1)
+          if bash despliegue/publicar.sh; then exit 1; fi
+          if DESTINO=no-existe:1 bash despliegue/preparar-caddy.sh; then exit 1; fi
+          test ! -e /tmp/bot/docker-compose.override.yml
+          curl -skf https://localhost:8443 | grep 'n8n sigue vivo'
+          bash despliegue/preparar-caddy.sh
+          curl -skf https://localhost:8443 | grep 'n8n sigue vivo'
+          test "$n8n" = "$(docker inspect -f '{{.State.StartedAt}}' edificio-bot-n8n-1)"
+      - name: Publicar el sitio
+        env: { SITIO: finanzas.localhost, URL: "https://finanzas.localhost:8443", OTRO: "https://localhost:8443", CURL_EXTRA: -k }
         run: |
           printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh
           # Una segunda vez no debe duplicar el sitio.
           if printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh; then exit 1; fi
-          test "$(grep -c '^localhost {' /tmp/Caddyfile)" = 1
+          test "$(grep -c '^finanzas.localhost {' /tmp/bot/caddy/Caddyfile)" = 1
       - name: Si Caddy rechaza el cambio, todo queda como estaba
-        env:
-          SITIO: "localhost:abc"
-          URL: https://localhost:8443
-          OTRO: http://127.0.0.1:8081
-          CADDY: caddy
+        env: { SITIO: "localhost:abc", OTRO: "https://localhost:8443", CURL_EXTRA: -k }
         run: |
-          cp /tmp/Caddyfile /tmp/antes
+          cp /tmp/bot/caddy/Caddyfile /tmp/antes
           getent() { return 0; }; export -f getent
           if printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh; then exit 1; fi
-          cmp /tmp/antes /tmp/Caddyfile
+          cmp /tmp/antes /tmp/bot/caddy/Caddyfile
       - name: Entrada y registro
         run: |
           set -eux
           codigo() { curl -sk --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' "$@"; }
-          test "$(codigo https://localhost:8443/api/resumen)" = 401
-          test "$(codigo -u ana:otra https://localhost:8443/)" = 401
-          test "$(codigo -u ana:clave-de-prueba https://localhost:8443/)" = 200
-          test "$(codigo -u ana:clave-de-prueba https://localhost:8443/app.js)" = 200
+          test "$(codigo https://finanzas.localhost:8443/api/resumen)" = 401
+          test "$(codigo -u ana:otra https://finanzas.localhost:8443/)" = 401
+          test "$(codigo -u ana:clave-de-prueba https://finanzas.localhost:8443/)" = 200
+          test "$(codigo -u ana:clave-de-prueba https://finanzas.localhost:8443/app.js)" = 200
           # Aunque alguien mande otro nombre, queda el de quien entró.
           curl -skf -u ana:clave-de-prueba -H 'X-Usuario: otro' -H 'Content-Type: application/json' \
-            -d '{"frase": "gasté 25.000 en almuerzo"}' https://localhost:8443/api/frases | tee r.json
+            -d '{"frase": "gasté 25.000 en almuerzo"}' https://finanzas.localhost:8443/api/frases | tee r.json
           grep '"persona":"ana"' r.json
-          curl -sf http://127.0.0.1:8081 | grep 'n8n sigue vivo'
+          curl -skf https://localhost:8443 | grep 'n8n sigue vivo'
           # La base no se alcanza desde la red de Caddy.
-          if docker exec caddy nc -z -w 3 db 5432; then exit 1; fi
+          if docker exec edificio-bot-caddy-1 nc -z -w 3 db 5432; then exit 1; fi
       - name: Los datos sobreviven si se recrean los contenedores
         run: |
           docker compose down
@@ -98,4 +114,4 @@ jobs:
           curl -sf http://127.0.0.1:8000/api/resumen | grep '"gastos":25000'
       - run: docker compose run --rm --build bot
       - if: failure()
-        run: docker compose logs; docker logs caddy
+        run: docker compose logs; docker logs edificio-bot-caddy-1

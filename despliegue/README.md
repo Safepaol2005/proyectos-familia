@@ -10,11 +10,11 @@ internet ──443──> caddy ─┤
 
 > **No registren gastos reales hasta tener copias de seguridad.** Es la decisión I-1, en [`tareas/edicson.md`](../tareas/edicson.md).
 
-> **n8n está en uso.** Ningún paso de esta guía apaga ni recrea sus contenedores. Si uno te lo pide, algo va mal: detente.
+> **n8n está en uso.** Solo el paso 5 lo interrumpe, unos segundos, y una única vez. Avísale a quien use el bot antes de correrlo.
 
 ## Una sola vez
 
-1. **Dirección.** Donde administras `edificiocentralph.com`, crea un registro `A` con nombre `finanzas` hacia la IP del servidor. Espera a que responda antes del paso 5:
+1. **Dirección.** Donde administras `edificiocentralph.com`, crea un registro `A` con nombre `finanzas` hacia la IP del servidor. Espera a que responda antes del paso 6:
 
    ```bash
    getent hosts finanzas.edificiocentralph.com
@@ -43,7 +43,13 @@ internet ──443──> caddy ─┤
    curl -s http://127.0.0.1:8000/salud
    ```
 
-5. **Publica el sitio.** El programa pide un nombre y una clave por persona. Guarda una copia del Caddyfile, agrega el sitio, recarga Caddy y comprueba que n8n siga igual. Si algo falla, deja todo como estaba.
+5. **Prepara Caddy.** Atendía solo a n8n, con un comando fijo que no admite más sitios. Este programa lo pasa a un archivo, `/root/edificio-bot/caddy/Caddyfile`. Recrea Caddy, pero no n8n ni su base. Si n8n no responde igual, vuelve a como estaba.
+
+   ```bash
+   bash despliegue/preparar-caddy.sh
+   ```
+
+6. **Publica el sitio.** El programa pide un nombre y una clave por persona. Guarda una copia del Caddyfile, agrega el sitio, recarga Caddy y comprueba que n8n siga igual. Si algo falla, deja todo como estaba.
 
    ```bash
    bash despliegue/publicar.sh
