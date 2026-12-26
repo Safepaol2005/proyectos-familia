@@ -1,7 +1,7 @@
-"""Guarda los movimientos en SQLite.
+"""Guarda los movimientos en SQLite, para usar la terminal sin instalar nada.
 
-Es la única parte que conoce la base de datos. Para cambiar a otra
-(ver decisión F-2 en TAREAS.md) basta con otra clase con estos métodos.
+La base compartida es Postgres (ver repositorio_pg.py). Las dos clases tienen
+los mismos métodos y pasan las mismas pruebas.
 """
 
 from __future__ import annotations

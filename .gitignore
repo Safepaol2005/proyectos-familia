@@ -33,3 +33,6 @@ node_modules/
 # Único modelo que sí se comparte: se entrenó con placas inventadas
 !verificador-placas/modelos/lector_v1.onnx
 *.egg-info/
+
+# Claves de entrada al sitio
+despliegue/usuarios.caddy

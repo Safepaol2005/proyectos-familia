@@ -1,0 +1,48 @@
+# Todo lo necesario para trabajar en tu computador:  docker compose up --build
+# En el servidor se suma compose.produccion.yml (ver despliegue/README.md).
+name: familia
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: finanzas
+      POSTGRES_DB: finanzas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copia .env.example como .env y pon una clave}
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finanzas -d finanzas"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+    # Sin "ports": Postgres solo es visible para los otros contenedores.
+
+  finanzas:
+    build: ./finanzas
+    environment:
+      DATABASE_URL: postgresql://finanzas:${POSTGRES_PASSWORD}@db:5432/finanzas
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      # 127.0.0.1 es importante: sin eso, Docker abre el puerto a todo internet.
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/salud')"]
+      interval: 15s
+      start_period: 10s
+    restart: unless-stopped
+
+  # No arranca con "up". Se usa así:  docker compose run --rm bot correr SPY
+  bot:
+    build: ./bot-trader
+    profiles: [bot]
+    environment:
+      ALPACA_API_KEY: ${ALPACA_API_KEY:-}
+      ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY:-}
+    volumes:
+      - datos_bot:/app/data
+
+volumes:
+  datos_postgres:
+  datos_bot:

@@ -16,6 +16,8 @@ pytest
 
 ## Con la cuenta simulada
 
+Con Docker, pon las claves en `.env` y usa `docker compose run --rm bot correr SPY` desde la raíz. Sin Docker:
+
 Crea una cuenta *Paper Only* en Alpaca y genera sus claves. Cada persona usa las suyas.
 
 ```bash

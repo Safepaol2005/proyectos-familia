@@ -3,7 +3,7 @@
     python -m placas.entrenar --ejemplos 40000 --vueltas 14
 
 Mide con tipos de letra que el modelo nunca vio. Aun así son imágenes
-inventadas: el dato que importa es el de fotos reales (ver TAREAS.md).
+inventadas: el dato que importa es el de fotos reales (ver tareas/edicson.md).
 """
 
 from __future__ import annotations

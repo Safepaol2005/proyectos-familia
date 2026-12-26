@@ -21,7 +21,7 @@ pytest
 | Placa ya recortada, con tipos de letra que el modelo no conocía (3.000) | 99,0 % de placas completas correctas |
 | Placa dentro de una escena dibujada (1.000) | 76 % leídas bien, 24 % "no encontré la placa", ninguna leída mal |
 
-**Todavía no se ha medido con fotos reales.** Todas las cifras son con placas dibujadas por computador, y en la calle va a fallar más. Medirlo es la tarea 6 de la Ruta Datos en [TAREAS.md](../TAREAS.md).
+**Todavía no se ha medido con fotos reales.** Todas las cifras son con placas dibujadas por computador, y en la calle va a fallar más. Medirlo es la tarea 5 de [tareas/edicson.md](../tareas/edicson.md).
 
 Debilidad conocida: encontrar la placa en autos amarillos o blancos, porque se busca por color.
 

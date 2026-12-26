@@ -1,7 +1,7 @@
 """Encuentra la placa dentro de la foto completa y la endereza.
 
 Usa color y forma, sin IA. Sirve para fotos cercanas y con buena luz. Es la
-parte más débil del proyecto (ver decisión P-1 en TAREAS.md).
+parte más débil del proyecto (ver decisión P-1 en tareas/edicson.md).
 """
 
 from __future__ import annotations
