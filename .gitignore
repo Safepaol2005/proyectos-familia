@@ -1,0 +1,31 @@
+# Claves
+.env
+.env.*
+!.env.example
+
+# Datos reales
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+*.xlsx
+
+# Fotos y modelos
+fotos/
+*.pt
+*.onnx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
