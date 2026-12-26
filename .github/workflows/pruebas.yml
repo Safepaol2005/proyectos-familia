@@ -41,29 +41,32 @@ jobs:
   # Levanta todo como en el servidor y comprueba que nadie entra sin clave.
   contenedores:
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: compose.yml:compose.produccion.yml:.github/compose.pruebas.yml
     steps:
       - uses: actions/checkout@v4
       - name: Configuración de prueba
         run: |
           printf 'POSTGRES_PASSWORD=%s\nSITIO=localhost\n' "$(openssl rand -hex 24)" > .env
           echo "ana $(docker run --rm caddy:2 caddy hash-password --plaintext clave-de-prueba)" > despliegue/usuarios.caddy
-      - run: docker compose -f compose.yml -f compose.produccion.yml up --build --detach --wait --wait-timeout 180
+      - run: sudo ss -tlnp
+      - run: docker compose up --build --detach --wait --wait-timeout 180
       - name: Entrada y registro
         run: |
           set -eux
           codigo() { curl -sk --retry 5 --retry-connrefused -o /dev/null -w '%{http_code}' "$@"; }
-          test "$(codigo https://localhost/api/resumen)" = 401
-          test "$(codigo -u ana:otra https://localhost/)" = 401
-          test "$(codigo -u ana:clave-de-prueba https://localhost/)" = 200
+          test "$(codigo https://localhost:8443/api/resumen)" = 401
+          test "$(codigo -u ana:otra https://localhost:8443/)" = 401
+          test "$(codigo -u ana:clave-de-prueba https://localhost:8443/)" = 200
           # Aunque alguien mande otro nombre, queda el de quien entró.
           curl -skf -u ana:clave-de-prueba -H 'X-Usuario: otro' -H 'Content-Type: application/json' \
-            -d '{"frase": "gasté 25.000 en almuerzo"}' https://localhost/api/frases | tee r.json
+            -d '{"frase": "gasté 25.000 en almuerzo"}' https://localhost:8443/api/frases | tee r.json
           grep '"persona":"ana"' r.json
       - name: Los datos sobreviven si se recrean los contenedores
         run: |
-          docker compose -f compose.yml -f compose.produccion.yml down
-          docker compose up --detach --wait
+          docker compose down
+          docker compose up --detach --wait finanzas
           curl -sf http://127.0.0.1:8000/api/resumen | grep '"gastos":25000'
       - run: docker compose run --rm --build bot
       - if: failure()
-        run: docker compose -f compose.yml -f compose.produccion.yml logs
+        run: docker compose logs
