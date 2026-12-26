@@ -2,12 +2,14 @@
 
 ## Servidor
 
-- [ ] **1. Une el Pull Request #2** para que los demás puedan empezar.
+- [x] **1. Une el Pull Request #2** para que los demás puedan empezar.
 - [ ] **2. Sube el proyecto a DigitalOcean** con [`despliegue/README.md`](../despliegue/README.md).
   *Lista cuando:* las tres personas entran con su usuario desde el celular.
 - [ ] **3. Avisa que ya se pueden registrar gastos reales** solo cuando funcionen las copias de seguridad (I-1).
 
 ## Bot trader
+
+> En el servidor ya corren `trader-bot_engine-1` y `trader-bot_reporter-1`, una versión anterior. Antes de la tarea 4 hay que traer ese código (sin claves), saber si usa la cuenta simulada y medirlo. Con eso se decide qué se conserva de cada uno. No conviene tener dos bots en la misma cuenta.
 
 - [ ] **4. 🟢 Conecta tu cuenta *Paper Only*.** Pon las claves en `.env`.
 

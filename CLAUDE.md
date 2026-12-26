@@ -17,5 +17,6 @@
 ## Arquitectura
 
 - Finanzas: página en `finanzas/web/`, API en FastAPI y Postgres. Las reglas de negocio van en Python, no en la página. Ver `docs/decisiones/F-2-postgres.md`.
-- Todo corre con Docker: `docker compose up --build`. En el servidor se suma `compose.produccion.yml`, donde Caddy pone HTTPS y pide usuario y clave.
+- Todo corre con Docker: `docker compose up --build`. En el servidor se suma `compose.produccion.yml`, que conecta la API al Caddy de n8n. Ese Caddy pone HTTPS y pide usuario y clave.
+- El servidor es compartido con el bot de n8n, que está en uso. No reinicies ni cambies sus contenedores sin permiso del líder.
 - No publiques los puertos de Postgres ni de la API a internet.

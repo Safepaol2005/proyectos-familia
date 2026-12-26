@@ -38,34 +38,52 @@ jobs:
       - run: pip install -e ".[${{ matrix.extras }}]"
       - run: pytest
 
-  # Levanta todo como en el servidor y comprueba que nadie entra sin clave.
+  # Imita el servidor: un Caddy que ya existe, en su propia red, publica la API.
   contenedores:
     runs-on: ubuntu-latest
     env:
-      COMPOSE_FILE: compose.yml:compose.produccion.yml:.github/compose.pruebas.yml
+      COMPOSE_FILE: compose.yml:compose.produccion.yml
     steps:
       - uses: actions/checkout@v4
-      - name: Configuración de prueba
+      - name: Caddy que ya existía, con otro sitio
         run: |
-          printf 'POSTGRES_PASSWORD=%s\nSITIO=localhost\n' "$(openssl rand -hex 24)" > .env
-          echo "ana $(docker run --rm caddy:2 caddy hash-password --plaintext clave-de-prueba)" > despliegue/usuarios.caddy
+          docker network create red-de-n8n
+          printf ':81 {\n\trespond "n8n sigue vivo"\n}\n' > /tmp/Caddyfile
+          docker run -d --name caddy --network red-de-n8n -p 127.0.0.1:8443:443 -p 127.0.0.1:8081:81 \
+            -v /tmp/Caddyfile:/etc/caddy/Caddyfile caddy:2.9-alpine
+          printf 'POSTGRES_PASSWORD=%s\nRED_PROXY=red-de-n8n\n' "$(openssl rand -hex 24)" > .env
       - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Agregar el sitio como dice la guía
+        run: |
+          clave=$(docker exec caddy caddy hash-password --plaintext clave-de-prueba)
+          CLAVE="$clave" python3 - <<'PY' >> /tmp/Caddyfile
+          import os
+          bloque = open("despliegue/bloque-caddy.txt").read()
+          print(bloque.replace("USUARIOS_AQUI", "ana " + os.environ["CLAVE"])
+                .replace("finanzas.edificiocentralph.com", "localhost"))
+          PY
+          docker exec caddy caddy validate --config /etc/caddy/Caddyfile
+          docker exec caddy caddy reload --config /etc/caddy/Caddyfile
       - name: Entrada y registro
         run: |
           set -eux
-          codigo() { curl -sk --retry 5 --retry-connrefused -o /dev/null -w '%{http_code}' "$@"; }
+          codigo() { curl -sk --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' "$@"; }
           test "$(codigo https://localhost:8443/api/resumen)" = 401
           test "$(codigo -u ana:otra https://localhost:8443/)" = 401
           test "$(codigo -u ana:clave-de-prueba https://localhost:8443/)" = 200
+          test "$(codigo -u ana:clave-de-prueba https://localhost:8443/app.js)" = 200
           # Aunque alguien mande otro nombre, queda el de quien entró.
           curl -skf -u ana:clave-de-prueba -H 'X-Usuario: otro' -H 'Content-Type: application/json' \
             -d '{"frase": "gasté 25.000 en almuerzo"}' https://localhost:8443/api/frases | tee r.json
           grep '"persona":"ana"' r.json
+          curl -sf http://127.0.0.1:8081 | grep 'n8n sigue vivo'
+          # La base no se alcanza desde la red de Caddy.
+          if docker exec caddy nc -z -w 3 db 5432; then exit 1; fi
       - name: Los datos sobreviven si se recrean los contenedores
         run: |
           docker compose down
-          docker compose up --detach --wait finanzas
+          docker compose up --detach --wait
           curl -sf http://127.0.0.1:8000/api/resumen | grep '"gastos":25000'
       - run: docker compose run --rm --build bot
       - if: failure()
-        run: docker compose logs
+        run: docker compose logs; docker logs caddy
