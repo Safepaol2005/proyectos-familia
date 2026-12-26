@@ -4,10 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Finanzas de la familia</title>
+  <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-  <!-- Aquí va la página. El servidor entrega todo lo que haya en finanzas/web/. -->
-  <h1>El servidor funciona</h1>
-  <p>Falta construir la página. Mientras tanto, prueba las rutas en <a href="/docs">/docs</a>.</p>
+  <main>
+    <h1>Finanzas de la casa</h1>
+
+    <label for="semana">Semana</label>
+    <select id="semana">
+      <option value="0">Esta semana</option>
+      <option value="1">Semana pasada</option>
+    </select>
+    <p id="rango"></p>
+    <p id="aviso" role="status">Cargando…</p>
+
+    <div id="contenido" hidden>
+      <section class="tarjetas">
+        <div>Saldo <strong id="saldo"></strong></div>
+        <div>Ingresos <strong id="ingresos"></strong></div>
+        <div>Gastos <strong id="gastos"></strong></div>
+      </section>
+
+      <h2>Gastos por categoría</h2>
+      <ul id="categorias"></ul>
+
+      <h2>Movimientos</h2>
+      <ul id="movimientos"></ul>
+    </div>
+  </main>
+  <script src="app.js"></script>
 </body>
 </html>
