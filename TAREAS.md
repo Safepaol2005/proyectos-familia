@@ -10,9 +10,9 @@ Hay dos rutas. Cada quien toma una completa, así decide y también construye.
 |---|---|---|
 | **Te va si…** | Te fijas en cómo se ve y se usa una app, y te gusta preguntarle a la gente qué necesita | Te gustan los números, los experimentos y buscar por qué algo falla |
 | **Proyectos** | Finanzas y pantalla de placas | Bot trader y precisión del lector de placas |
-| **Quién** | ______ | ______ |
+| **Propuesta** | Luis Esteban, que ya empezó a diseñar la página de finanzas | Edicson |
 
-Para elegir, cada quien hace la tarea 1 de **ambas** rutas. Quédense con la que les dio más curiosidad, no con la más fácil. Si los dos quieren la misma, la toma quien tenga menos experiencia en ella y la otra persona revisa.
+La propuesta se puede cambiar. Para confirmarla, cada quien hace la tarea 1 de **ambas** rutas y se queda con la que le dio más curiosidad, no con la más fácil.
 
 **Nivel:** 🟢 para empezar · 🟡 pide investigar · 🔴 pide probar varias opciones. Si nunca has programado, haz las 🟢 en orden. Si ya programas, haz la tarea 1 y salta a la primera decisión.
 
@@ -37,12 +37,17 @@ Para elegir, cada quien hace la tarea 1 de **ambas** rutas. Quédense con la que
 | 2 | 🟢 | Agrega categorías y palabras en `interprete.py` para que esas frases funcionen | Cada frase es un caso nuevo en `test_finanzas.py` y las pruebas pasan |
 | 3 | 🟡 | Pregunta a 3 personas de la familia cómo anotan hoy sus gastos y por qué dejan de hacerlo | Hay un resumen sin nombres ni valores reales |
 | 4 | 🟡 | **Decide F-1 y F-2** | Las dos decisiones están aceptadas |
-| 5 | 🟡 | Dibuja las pantallas o la conversación: registrar, corregir y ver el mes | Otra persona registra un gasto con tu dibujo sin que le expliques |
+| 5 | 🟡 | Dibuja las pantallas o la conversación: registrar, corregir y ver la semana o el mes | Otra persona registra un gasto con tu dibujo sin que le expliques |
 | 6 | 🔴 | Construye la primera versión usando `interpretar()`, `RepositorioSQLite` y `resumir()` | Alguien registra un gasto real desde su celular en menos de 15 segundos |
 | 7 | 🔴 | **Decide F-3** y constrúyela | Una prueba demuestra que una persona no ve lo que no debe |
 | 8 | 🟡 | **Decide P-3** y diseña la pantalla de placas | El resultado se entiende sin leer instrucciones |
 
 ### Decisiones
+
+> **Ya hay una propuesta para F-1 y F-2.** El [Pull Request #1](https://github.com/Safepaol2005/proyectos-familia/pull/1) plantea una página web que guarda los datos en el navegador (`localStorage`) y resume por semana. Falta compararla con otra opción y responder dos preguntas:
+>
+> 1. Con `localStorage` cada navegador tiene sus propios datos y se pierden si se borran. ¿Cómo verán todos los mismos gastos?
+> 2. El núcleo en Python ya valida, guarda y resume. ¿La página lo usa por medio de un servidor o repite esa lógica en JavaScript? ¿Qué se gana y qué se pierde?
 
 **F-1. ¿Por dónde se registra un gasto?** Web, WhatsApp, Telegram u otra.
 - Averigua: qué cuesta cada una al mes, qué permisos o verificación pide y si funciona sin internet.
@@ -136,7 +141,8 @@ Sirve el plan gratuito de Claude o cualquier otra IA. Pregunta para entender, no
 
 ## Tareas del líder
 
-- [ ] Revisar y unir el Pull Request con la base técnica
+- [ ] Revisar y unir el Pull Request #2 con la base técnica
+- [ ] Revisar el Pull Request #1 con quien lo propuso. Ambos cambian `finanzas/README.md`, así que el segundo en unirse tendrá un conflicto pequeño
 - [ ] Crear un *issue* por cada tarea y asignarlo cuando elijan ruta
 - [ ] Revisar cada Pull Request con preguntas antes que con correcciones
 - [ ] Construir la parte pesada de F-2, F-3 y P-1 una vez aceptadas

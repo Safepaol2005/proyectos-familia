@@ -1,4 +1,4 @@
-"""Totales por mes."""
+"""Totales por mes o por semana."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import calendar
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from finanzas.modelo import Movimiento, Tipo
 
@@ -25,6 +25,12 @@ class Resumen:
 
 def limites_del_mes(anio: int, mes: int) -> tuple[date, date]:
     return date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
+
+
+def limites_de_la_semana(dia: date) -> tuple[date, date]:
+    """De lunes a domingo."""
+    lunes = dia - timedelta(days=dia.weekday())
+    return lunes, lunes + timedelta(days=6)
 
 
 def resumir(movimientos: Iterable[Movimiento]) -> Resumen:

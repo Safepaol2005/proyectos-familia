@@ -12,7 +12,7 @@ from datetime import date
 from finanzas.interprete import NoEntendi, interpretar
 from finanzas.modelo import Movimiento, Tipo, pesos
 from finanzas.repositorio import MovimientoNoExiste, RepositorioSQLite
-from finanzas.resumen import limites_del_mes, resumir
+from finanzas.resumen import limites_de_la_semana, limites_del_mes, resumir
 
 
 def _mes(texto: str) -> tuple[int, int]:
@@ -51,6 +51,8 @@ def _parser() -> argparse.ArgumentParser:
         s = sub.add_parser(nombre, help=ayuda)
         s.add_argument("mes", nargs="?", type=_mes, default=(hoy.year, hoy.month),
                        metavar="AAAA-MM")
+        s.add_argument("--semana", type=date.fromisoformat, metavar="AAAA-MM-DD",
+                       help="la semana de lunes a domingo que contiene ese día")
     return p
 
 
@@ -82,9 +84,11 @@ def _ejecutar(args: argparse.Namespace, repo: RepositorioSQLite) -> int:
         repo.borrar(args.id)
         print(f"Movimiento {args.id} borrado.")
     else:
-        movimientos = repo.entre(*limites_del_mes(*args.mes))
+        limites = (limites_de_la_semana(args.semana) if args.semana
+                   else limites_del_mes(*args.mes))
+        movimientos = repo.entre(*limites)
         if args.orden == "listar":
-            print("\n".join(map(_linea, movimientos)) or "No hay movimientos este mes.")
+            print("\n".join(map(_linea, movimientos)) or "No hay movimientos en esas fechas.")
         elif args.orden == "exportar":
             w = csv.writer(sys.stdout)
             w.writerow(["id", "fecha", "tipo", "valor", "categoria", "nota", "persona"])

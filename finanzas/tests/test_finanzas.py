@@ -6,7 +6,7 @@ from finanzas.cli import main
 from finanzas.interprete import NoEntendi, interpretar
 from finanzas.modelo import Movimiento, Tipo, pesos
 from finanzas.repositorio import MovimientoNoExiste, RepositorioSQLite
-from finanzas.resumen import limites_del_mes, resumir
+from finanzas.resumen import limites_de_la_semana, limites_del_mes, resumir
 
 HOY = date(2026, 3, 1)
 
@@ -86,6 +86,12 @@ def test_resumen_solo_cuenta_el_mes():
     assert list(r.gastos_por_categoria) == ["mercado", "comida"]
 
 
+def test_semana_de_lunes_a_domingo():
+    semana = (date(2026, 12, 28), date(2027, 1, 3))
+    assert limites_de_la_semana(date(2026, 12, 28)) == semana
+    assert limites_de_la_semana(date(2027, 1, 3)) == semana
+
+
 def test_pesos():
     assert pesos(1_250_000) == "$1.250.000"
     assert pesos(-900) == "-$900"
@@ -98,6 +104,8 @@ def test_terminal(tmp_path, capsys):
     assert main([*bd, "corregir", "1", "--nota", "=1+1"]) == 0
     capsys.readouterr()
     assert main([*bd, "resumen"]) == 0
+    assert "$30.000" in capsys.readouterr().out
+    assert main([*bd, "resumen", "--semana", date.today().isoformat()]) == 0
     assert "$30.000" in capsys.readouterr().out
     assert main([*bd, "exportar"]) == 0
     assert "'=1+1" in capsys.readouterr().out
