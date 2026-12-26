@@ -6,7 +6,7 @@ Lleva el registro de cada gasto e ingreso.
 
 - Registrar un movimiento: fecha, tipo (gasto o ingreso), valor en COP, categoría y nota
 - Corregir o borrar un movimiento
-- Ver el total del mes por categoría
+- Ver el resumen por semana: ingresos, gastos, saldo y total por categoría
 
 ## Por decidir
 
