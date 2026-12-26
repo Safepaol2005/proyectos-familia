@@ -18,7 +18,7 @@ Hay que definir qué ve cada persona.
 
 ## Prueba
 
-**Pendiente.** Confirmar con las demás personas y probar que un número no autorizado no puede ver ni registrar nada.
+**Pendiente.** Confirmar con las demás personas y probar que alguien sin usuario y clave no puede ver ni registrar nada.
 
 ## Decisión
 
