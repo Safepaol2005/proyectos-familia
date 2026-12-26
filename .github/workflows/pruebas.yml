@@ -49,7 +49,6 @@ jobs:
         run: |
           printf 'POSTGRES_PASSWORD=%s\nSITIO=localhost\n' "$(openssl rand -hex 24)" > .env
           echo "ana $(docker run --rm caddy:2 caddy hash-password --plaintext clave-de-prueba)" > despliegue/usuarios.caddy
-      - run: sudo ss -tlnp
       - run: docker compose up --build --detach --wait --wait-timeout 180
       - name: Entrada y registro
         run: |
