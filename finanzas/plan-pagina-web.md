@@ -10,7 +10,7 @@ Crear una aplicación web que funcione directamente en el navegador (computador 
 * **Agregar, corregir y borrar** movimientos.
 * Ver en la semana el **total de ingresos**, el **total de gastos** y el **saldo** (ingresos menos gastos).
 * Visualizar cuánto se gastó en cada categoría (ej. *Mercado*, *Servicios*, *Transporte*, *Aseo*, *Otros*).
-* Guardar la información automáticamente para que no se pierda al cerrar la página.
+* Guardar la información en el servidor, para que todos vean los mismos datos.
 
 ---
 
@@ -23,9 +23,9 @@ Para empezar rápido y sin configuraciones complejas, la mejor combinación es:
 | **HTML5** | Estructura de la página (formulario, botones, tabla y tarjetas de resumen). |
 | **CSS3** (o **Tailwind CSS**) | Diseño visual, colores, tipografía y adaptación a pantallas de celular (*responsive*). |
 | **JavaScript (ES6+)** | Lógica para agregar, corregir y borrar movimientos, calcular totales por semana/categoría y actualizar la pantalla. |
-| **localStorage** | Base de datos local del navegador para guardar los movimientos sin necesidad de un servidor. |
+| **API del proyecto** (`fetch`) | El servidor en Python valida, calcula y guarda en Postgres, compartido por todos. |
 
-> **Nota:** Puedes mantener todo en un solo archivo `index.html` al inicio, o separarlo en `index.html`, `styles.css` y `app.js` cuando el proyecto crezca.
+> **Nota:** La página vive en `finanzas/web/`. No guarda movimientos en el navegador ni repite las reglas de negocio (ver la decisión F-2).
 
 ---
 
@@ -88,21 +88,16 @@ let movimientos = [movimiento];
 
 ## 5. Flujo de Funcionamiento (Lógica)
 
-1. **Al cargar la página:**
-   * Leer los datos guardados en `localStorage`.
-   * Si no hay datos, iniciar con un arreglo vacío `[]`.
-   * Dibujar las tarjetas, el resumen por categoría y la tabla de la semana.
-2. **Al agregar un movimiento:**
-   * Validar que la descripción no esté vacía y que el monto sea mayor a `0`.
-   * Crear un nuevo objeto y agregarlo al arreglo `movimientos`.
-3. **Al corregir un movimiento:**
-   * Cargar sus datos en el formulario.
-   * Validar igual que al agregar y reemplazar el elemento con ese `id` (el `id` no cambia).
-4. **Al borrar un movimiento:**
-   * Pedir confirmación.
-   * Filtrar el arreglo quitando el elemento con ese `id`.
-5. **Después de agregar, corregir o borrar:**
-   * Guardar el arreglo en `localStorage`, recalcular los totales y actualizar la pantalla.
+| Acción | Ruta |
+| :--- | :--- |
+| Ver la lista de la semana | `GET /api/movimientos?desde=…&hasta=…` |
+| Ver totales, saldo y categorías | `GET /api/resumen?desde=…&hasta=…` |
+| Agregar desde el formulario | `POST /api/movimientos` |
+| Agregar con una frase | `POST /api/frases` |
+| Corregir | `PUT /api/movimientos/{id}` |
+| Borrar (pidiendo confirmación) | `DELETE /api/movimientos/{id}` |
+
+La semana va de lunes a domingo. Después de agregar, corregir o borrar, la página vuelve a pedir los datos. Si algo está mal, muestra el mensaje del servidor.
 
 ---
 
@@ -111,7 +106,7 @@ let movimientos = [movimiento];
 - [ ] **Paso 1:** Crear el archivo `index.html` con el formulario y la tabla básica.
 - [ ] **Paso 2:** Aplicar estilos con CSS para que se vea limpio en computador y celular.
 - [ ] **Paso 3:** Programar en JavaScript la captura de datos del formulario y mostrarlos en la tabla.
-- [ ] **Paso 4:** Calcular por semana los **ingresos**, los **gastos**, el **saldo** y el total por categoría.
-- [ ] **Paso 5:** Integrar `localStorage` para que los movimientos no se borren al recargar la página.
+- [ ] **Paso 4:** Mostrar por semana los **ingresos**, los **gastos**, el **saldo** y el total por categoría que calcula el servidor.
+- [ ] **Paso 5:** Conectar la página con las rutas del servidor.
 - [ ] **Paso 6:** Agregar los botones de *Corregir* y *Borrar*, y un filtro por categoría o semana.
 - [ ] **Paso 7 (Opcional):** Agregar un botón para **exportar a CSV** (para abrir en Excel) o una gráfica con *Chart.js*.
