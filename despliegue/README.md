@@ -14,7 +14,7 @@ internet ──443──> caddy ─┤
 
 ## Una sola vez
 
-1. **Dirección.** Donde administras `edificiocentralph.com`, crea un registro `A` con nombre `finanzas` hacia la IP del servidor. Espera a que responda antes del paso 6:
+1. **Dirección.** Donde administras `edificiocentralph.com`, crea un registro `A` con nombre `finanzas` hacia la IP del servidor. Espera a que responda antes del paso 5:
 
    ```bash
    getent hosts finanzas.edificiocentralph.com
@@ -43,36 +43,26 @@ internet ──443──> caddy ─┤
    curl -s http://127.0.0.1:8000/salud
    ```
 
-5. **Usuarios.** Cada persona escribe su propia clave. El comando la pide y entrega un texto cifrado que empieza por `$2a$`.
+5. **Publica el sitio.** El programa pide un nombre y una clave por persona. Guarda una copia del Caddyfile, agrega el sitio, recarga Caddy y comprueba que n8n siga igual. Si algo falla, deja todo como estaba.
 
    ```bash
-   docker exec -it edificio-bot-caddy-1 caddy hash-password
+   bash despliegue/publicar.sh
    ```
 
-6. **Publica el sitio en Caddy.** Busca dónde está su archivo y haz una copia:
+   Cada persona debería escribir su propia clave. Si no está, se puede agregar después.
 
-   ```bash
-   docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' edificio-bot-caddy-1
-   cp RUTA/Caddyfile RUTA/Caddyfile.antes-de-finanzas
-   ```
+## Agregar a otra persona
 
-   Agrega al final el contenido de [`bloque-caddy.txt`](bloque-caddy.txt) y cambia `USUARIOS_AQUI` por una línea por persona, por ejemplo `luis $2a$14$...`. No guardes esas líneas en el repositorio.
+```bash
+docker exec -it edificio-bot-caddy-1 caddy hash-password
+```
 
-   Agrega el texto con `cat >>` o con `nano`. Un programa que reemplace el archivo por otro puede dejar a Caddy leyendo el viejo.
+Pide la clave y entrega un texto que empieza por `$2a$`. En el Caddyfile, dentro de `basic_auth`, agrega una línea con el nombre y ese texto. Edita con `nano`: un programa que reemplace el archivo por otro puede dejar a Caddy leyendo el viejo. Luego valida y recarga:
 
-   ```bash
-   docker exec edificio-bot-caddy-1 caddy validate --config /etc/caddy/Caddyfile
-   docker exec edificio-bot-caddy-1 caddy reload --config /etc/caddy/Caddyfile
-   ```
-
-   Si `validate` falla, no sigas: restaura la copia. `reload` no corta n8n.
-
-7. **Revisa los dos sitios.** El primero debe responder 401 y el segundo, igual que antes.
-
-   ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' https://finanzas.edificiocentralph.com
-   curl -s -o /dev/null -w '%{http_code}\n' https://bot.edificiocentralph.com/signin
-   ```
+```bash
+docker exec edificio-bot-caddy-1 caddy validate --config /etc/caddy/Caddyfile
+docker exec edificio-bot-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+```
 
 ## Cada vez que haya cambios en `main`
 
@@ -90,7 +80,7 @@ docker compose logs --tail 50 finanzas
 docker logs --tail 50 edificio-bot-caddy-1
 ```
 
-**Para deshacer:** restaura con `cat Caddyfile.antes-de-finanzas > Caddyfile`, recarga Caddy y corre `docker compose down`.
+**Para deshacer:** restaura la copia con `cat COPIA > Caddyfile`, recarga Caddy y corre `docker compose down`.
 
 **Cuidado:** `docker compose down -v` borra la base de datos. Sin `-v`, los datos se conservan.
 

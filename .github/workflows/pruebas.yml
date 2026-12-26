@@ -53,17 +53,29 @@ jobs:
             -v /tmp/Caddyfile:/etc/caddy/Caddyfile caddy:2.9-alpine
           printf 'POSTGRES_PASSWORD=%s\nRED_PROXY=red-de-n8n\n' "$(openssl rand -hex 24)" > .env
       - run: docker compose up --build --detach --wait --wait-timeout 180
-      - name: Agregar el sitio como dice la guía
+      - name: Publicar el sitio con el programa de la guía
+        env:
+          SITIO: localhost
+          URL: https://localhost:8443
+          OTRO: http://127.0.0.1:8081
+          CADDY: caddy
+          CURL_EXTRA: -k
         run: |
-          clave=$(docker exec caddy caddy hash-password --plaintext clave-de-prueba)
-          CLAVE="$clave" python3 - <<'PY' >> /tmp/Caddyfile
-          import os
-          bloque = open("despliegue/bloque-caddy.txt").read()
-          print(bloque.replace("USUARIOS_AQUI", "ana " + os.environ["CLAVE"])
-                .replace("finanzas.edificiocentralph.com", "localhost"))
-          PY
-          docker exec caddy caddy validate --config /etc/caddy/Caddyfile
-          docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+          printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh
+          # Una segunda vez no debe duplicar el sitio.
+          if printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh; then exit 1; fi
+          test "$(grep -c '^localhost {' /tmp/Caddyfile)" = 1
+      - name: Si Caddy rechaza el cambio, todo queda como estaba
+        env:
+          SITIO: "localhost:abc"
+          URL: https://localhost:8443
+          OTRO: http://127.0.0.1:8081
+          CADDY: caddy
+        run: |
+          cp /tmp/Caddyfile /tmp/antes
+          getent() { return 0; }; export -f getent
+          if printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh; then exit 1; fi
+          cmp /tmp/antes /tmp/Caddyfile
       - name: Entrada y registro
         run: |
           set -eux
