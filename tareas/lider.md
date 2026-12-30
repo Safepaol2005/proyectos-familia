@@ -9,6 +9,8 @@
 
 ## Bot trader
 
+> **Antes de decidir B-1 y B-2,** lee el [experimento 1](../bot-trader/experimentos/01-resultados.md): ninguna estrategia actual mostró ventaja. Ahí están también las reglas de la prueba en vivo de los dos bots.
+
 > En el servidor corren `trader-bot_engine-1` y `trader-bot_reporter-1`, en la cuenta simulada. Su versión corregida está en [`bot-trader/intradia/`](../bot-trader/intradia/). Dos bots no pueden operar la misma cuenta: para probar otro, crea una cuenta simulada aparte.
 
 - [ ] **4. 🟢 Conecta tu cuenta *Paper Only*.** Pon las claves en `.env`.
