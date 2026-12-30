@@ -14,11 +14,11 @@ import requests
 from dotenv import load_dotenv
 
 try:
-    from main import TRADES_CSV, DAILY_PNL_CSV, PROJECT_ROOT, create_alpaca_client
+    from main import TRADES_CSV, DAILY_PNL_CSV, PROJECT_ROOT, create_alpaca_client, load_peak_equity
     from portfolio import Portfolio
     from risk_manager import RiskManager
 except ImportError:
-    from bot.main import TRADES_CSV, DAILY_PNL_CSV, PROJECT_ROOT, create_alpaca_client
+    from bot.main import TRADES_CSV, DAILY_PNL_CSV, PROJECT_ROOT, create_alpaca_client, load_peak_equity
     from bot.portfolio import Portfolio
     from bot.risk_manager import RiskManager
 
@@ -323,7 +323,7 @@ def main() -> int:
     try:
         webhook_url = _load_env()
         api = create_alpaca_client()
-        portfolio = Portfolio(api)
+        portfolio = Portfolio(api, load_peak_equity())
         risk_manager = RiskManager()
         payload = build_report_payload(portfolio, risk_manager)
     except Exception:

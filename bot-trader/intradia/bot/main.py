@@ -8,9 +8,10 @@ import logging
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import alpaca_trade_api as tradeapi
 import pandas as pd
@@ -38,8 +39,9 @@ logger = logging.getLogger(__name__)
 
 # Working directory is the project root when launched via `python bot/main.py`.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-TRADES_CSV = PROJECT_ROOT / "trades.csv"
-DAILY_PNL_CSV = PROJECT_ROOT / "daily_pnl.csv"
+DATA_DIR = Path(os.getenv("TRADER_DATA", PROJECT_ROOT))
+TRADES_CSV = DATA_DIR / "trades.csv"
+DAILY_PNL_CSV = DATA_DIR / "daily_pnl.csv"
 
 TRADES_COLUMNS = [
     "timestamp",
@@ -68,8 +70,13 @@ BAR_LOOKBACK_DAYS = 180
 LOOP_SLEEP_SECONDS = 60
 ERROR_BACKOFF_SECONDS = 120
 
+# Segundos que se esperan tras cerrar una vela para que Alpaca la publique.
+BAR_SETTLE_SECONDS = 60
+PAPER_HOST = "paper-api.alpaca.markets"
+
 ENTRY_SIGNALS = frozenset({"LONG", "SHORT"})
-EXIT_SIGNALS = frozenset({"EXIT_LONG", "EXIT_SHORT"})
+# EXIT_STOP: salida por pérdida máxima, no por la estrategia.
+EXIT_SIGNALS = frozenset({"EXIT_LONG", "EXIT_SHORT", "EXIT_STOP"})
 ACTIONABLE_SIGNALS = ENTRY_SIGNALS | EXIT_SIGNALS
 
 
@@ -153,6 +160,15 @@ def _parse_daily_pnl_timestamp(raw_date: str) -> datetime:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def load_peak_equity(daily_pnl_path: Path = DAILY_PNL_CSV) -> float | None:
+    """Mayor capital registrado en ``daily_pnl.csv``, o ``None`` si no hay."""
+    if not daily_pnl_path.exists():
+        return None
+    with daily_pnl_path.open("r", newline="", encoding="utf-8") as handle:
+        values = [float(row["equity"]) for row in csv.DictReader(handle) if row.get("equity")]
+    return max(values, default=None)
 
 
 def load_last_daily_pnl_log_time(
@@ -315,6 +331,11 @@ def create_alpaca_client() -> tradeapi.REST:
     assert secret_key is not None
     assert base_url is not None
 
+    if urlparse(base_url).hostname != PAPER_HOST:
+        raise RuntimeError(
+            f"ALPACA_BASE_URL debe ser https://{PAPER_HOST}: este bot solo usa la cuenta simulada."
+        )
+
     return tradeapi.REST(
         key_id=api_key,
         secret_key=secret_key,
@@ -346,30 +367,45 @@ def build_universe(
     return {
         "SPY": {
             "timeframe": tf_15min,
+            "minutes": 15,
+            "history_days": 20,
+            "max_age_minutes": 45,
             "strategy": mean_reversion,
             "crypto": False,
             "min_bars": mean_reversion.PERIOD + ATR_BUFFER_BARS,
         },
         "QQQ": {
             "timeframe": tf_15min,
+            "minutes": 15,
+            "history_days": 20,
+            "max_age_minutes": 45,
             "strategy": mean_reversion,
             "crypto": False,
             "min_bars": mean_reversion.PERIOD + ATR_BUFFER_BARS,
         },
         "BTC/USD": {
             "timeframe": tf_1hour,
+            "minutes": 60,
+            "history_days": 12,
+            "max_age_minutes": 180,
             "strategy": momentum,
             "crypto": True,
             "min_bars": momentum.PERIOD + ATR_BUFFER_BARS,
         },
         "GLD": {
             "timeframe": tf_4hour,
+            "minutes": 240,
+            "history_days": 180,
+            "max_age_minutes": 5760,
             "strategy": trend_gld,
             "crypto": False,
             "min_bars": trend_gld.SLOW_PERIOD + ATR_BUFFER_BARS,
         },
         "USO": {
             "timeframe": tf_4hour,
+            "minutes": 240,
+            "history_days": 180,
+            "max_age_minutes": 5760,
             "strategy": trend_uso,
             "crypto": False,
             "min_bars": trend_uso.SLOW_PERIOD + ATR_BUFFER_BARS,
@@ -421,7 +457,7 @@ def fetch_ohlcv(
     timeframe: TimeFrame,
     *,
     crypto: bool,
-    limit: int = BAR_LOOKBACK,
+    limit: int | None = BAR_LOOKBACK,
     start: str | None = None,
     end: str | None = None,
     lookback_days: int = BAR_LOOKBACK_DAYS,
@@ -557,7 +593,8 @@ def execute_signal(
         return
 
     # 1) Global kill-switch: >10% drawdown from peak equity.
-    if portfolio.check_circuit_breaker():
+    #    Solo frena compras. Una venta reduce el riesgo y siempre se permite.
+    if signal in ENTRY_SIGNALS and portfolio.check_circuit_breaker():
         logger.warning(
             "%s %s blocked — circuit breaker halted trading",
             symbol,
@@ -775,52 +812,116 @@ def _execute_exit(
     )
 
 
+def completed_bars(df: pd.DataFrame, minutes: int, now: datetime) -> pd.DataFrame:
+    """Descarta la vela que todavía se está formando: su cierre aún puede cambiar."""
+    if df.empty:
+        return df
+    return df[df.index + pd.Timedelta(minutes=minutes) <= pd.Timestamp(now)]
+
+
+class Schedule:
+    """Recuerda qué velas ya se evaluaron, para pedir precios solo cuando hay una nueva."""
+
+    def __init__(self) -> None:
+        self._slots: dict[str, int] = {}
+        self._bars: dict[str, pd.Timestamp] = {}
+        self._stopped: dict[str, date] = {}
+
+    def due(self, symbol: str, minutes: int, now: datetime) -> bool:
+        """True una vez por vela. Las de 4 horas se revisan cada hora."""
+        step = min(minutes, 60) * 60
+        slot, elapsed = divmod(int(now.timestamp()), step)
+        return elapsed >= BAR_SETTLE_SECONDS and self._slots.get(symbol) != slot
+
+    def fetched(self, symbol: str, minutes: int, now: datetime) -> None:
+        self._slots[symbol] = int(now.timestamp()) // (min(minutes, 60) * 60)
+
+    def is_new(self, symbol: str, bar: pd.Timestamp) -> bool:
+        return self._bars.get(symbol) != bar
+
+    def evaluated(self, symbol: str, bar: pd.Timestamp) -> None:
+        self._bars[symbol] = bar
+
+    def stopped(self, symbol: str, now: datetime) -> None:
+        self._stopped[symbol] = now.date()
+
+    def may_enter(self, symbol: str, now: datetime) -> bool:
+        """Tras una pérdida máxima no se vuelve a comprar ese día."""
+        return self._stopped.get(symbol) != now.date()
+
+
+def enforce_stops(
+    api: tradeapi.REST,
+    portfolio: Portfolio,
+    risk_manager: RiskManager,
+    universe: dict[str, dict[str, Any]],
+    schedule: Schedule,
+    *,
+    market_open: bool,
+    now: datetime,
+) -> None:
+    """Cierra toda posición que pierda más de ``RISK_FRACTION`` del capital."""
+    positions = portfolio.get_positions()
+    if not positions:
+        return
+    limit = risk_manager.RISK_FRACTION * portfolio.get_equity()
+    for symbol, config in universe.items():
+        position = _lookup_position(positions, symbol)
+        if position is None or not (config["crypto"] or market_open):
+            continue
+        if position["unrealized_pl"] > -limit:
+            continue
+        logger.warning("%s pierde %.2f (límite %.2f): se cierra",
+                       symbol, position["unrealized_pl"], limit)
+        schedule.stopped(symbol, now)
+        try:
+            _execute_exit(api, symbol, _broker_symbol(symbol), "EXIT_STOP", positions)
+        except APIError as exc:
+            logger.error("%s no se pudo cerrar: %s", symbol, exc)
+
+
 def process_symbol(
     api: tradeapi.REST,
     portfolio: Portfolio,
     risk_manager: RiskManager,
     symbol: str,
     config: dict[str, Any],
+    schedule: Schedule,
+    *,
+    market_open: bool,
+    now: datetime,
 ) -> None:
-    """Fetch bars, evaluate the strategy, and optionally execute the signal."""
-    strategy = config["strategy"]
-    timeframe = config["timeframe"]
-    crypto = bool(config["crypto"])
-
-    try:
-        df = fetch_ohlcv(api, symbol, timeframe, crypto=crypto, limit=BAR_LOOKBACK)
-    except (APIError, ConnectionError, TimeoutError, OSError) as exc:
-        logger.error("%s data fetch failed: %s", symbol, exc)
-        return
-
-    min_bars = int(config.get("min_bars", MAX_STRATEGY_WARMUP + ATR_BUFFER_BARS))
-    if df.empty or len(df) < min_bars:
-        logger.warning(
-            "%s insufficient bar history (%s rows, need >= %s)",
-            symbol,
-            len(df),
-            min_bars,
-        )
-        return
-
-    signal = strategy.generate_signals(df, symbol)
-    logger.info("%s signal=%s bars=%s", symbol, signal, len(df))
-
-    if signal not in ACTIONABLE_SIGNALS:
+    """Evalúa la última vela completa, una sola vez, y ejecuta la señal si la hay."""
+    crypto, minutes = bool(config["crypto"]), int(config["minutes"])
+    if not (crypto or market_open) or not schedule.due(symbol, minutes, now):
         return
 
     try:
-        execute_signal(
-            api,
-            portfolio,
-            risk_manager,
-            symbol,
-            signal,
-            df,
-            crypto=crypto,
-        )
+        df = fetch_ohlcv(api, symbol, config["timeframe"], crypto=crypto, limit=None,
+                         lookback_days=config["history_days"])
+        df = completed_bars(df, minutes, now).iloc[-BAR_LOOKBACK:]
+        min_bars = int(config["min_bars"])
+        if len(df) < min_bars:
+            logger.warning("%s insufficient bar history (%s rows, need >= %s)",
+                           symbol, len(df), min_bars)
+            schedule.fetched(symbol, minutes, now)
+            return
+
+        bar = df.index[-1]
+        age = pd.Timestamp(now) - (bar + pd.Timedelta(minutes=minutes))
+        if schedule.is_new(symbol, bar) and age <= pd.Timedelta(minutes=config["max_age_minutes"]):
+            held = _held_qty(portfolio, symbol) > 0
+            signal = config["strategy"].decide(df, symbol, held)
+            logger.info("%s signal=%s bar=%s held=%s", symbol, signal, bar, held)
+            if signal == "LONG" and not schedule.may_enter(symbol, now):
+                logger.info("%s LONG ignored: stopped out today", symbol)
+                signal = "HOLD"
+            execute_signal(api, portfolio, risk_manager, symbol, signal, df, crypto=crypto)
+            schedule.evaluated(symbol, bar)
+        # Solo se marca si nada falló: ante un error se reintenta al minuto siguiente.
+        schedule.fetched(symbol, minutes, now)
     except (APIError, ConnectionError, TimeoutError, OSError, ValueError) as exc:
-        logger.error("%s execution failed for %s: %s", symbol, signal, exc)
+        logger.error("%s failed: %s", symbol, exc)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -851,7 +952,7 @@ def main(argv: list[str] | None = None) -> None:
 
     ensure_csv_logs()
     api = create_alpaca_client()
-    portfolio = Portfolio(api)
+    portfolio = Portfolio(api, load_peak_equity())
 
     if args.test_pnl_log:
         log_daily_pnl_snapshot(portfolio)
@@ -872,6 +973,7 @@ def main(argv: list[str] | None = None) -> None:
     universe = build_universe(mean_reversion, momentum, trend_gld, trend_uso)
 
     last_daily_pnl_log_at = load_last_daily_pnl_log_time(DAILY_PNL_CSV)
+    schedule = Schedule()
 
     logger.info(
         "Initialized %s symbols | ATR risk=%.0f%% | lookback=%s bars "
@@ -890,15 +992,18 @@ def main(argv: list[str] | None = None) -> None:
 
     while True:
         try:
-            logger.info("Bot running and monitoring...")
-
             last_daily_pnl_log_at = maybe_log_daily_pnl(
                 portfolio,
                 last_daily_pnl_log_at,
             )
 
+            now = datetime.now(timezone.utc)
+            market_open = bool(api.get_clock().is_open)
+            enforce_stops(api, portfolio, risk_manager, universe, schedule,
+                          market_open=market_open, now=now)
             for symbol, config in universe.items():
-                process_symbol(api, portfolio, risk_manager, symbol, config)
+                process_symbol(api, portfolio, risk_manager, symbol, config, schedule,
+                               market_open=market_open, now=now)
 
             # Pace requests to stay under Alpaca rate limits.
             time.sleep(LOOP_SLEEP_SECONDS)

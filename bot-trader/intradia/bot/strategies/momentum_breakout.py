@@ -39,6 +39,19 @@ class MomentumBreakoutStrategy:
             return "HOLD"
         return str(series.iloc[-1])
 
+    def decide(self, df: pd.DataFrame, symbol: str, held: bool) -> str:
+        """Señal de la última vela según lo que la cuenta tiene de verdad."""
+        frame = self._normalize_ohlcv(df)
+        if (self._normalize_symbol(symbol) not in self._BTC_SYMBOLS
+                or frame is None or len(frame) < self.PERIOD + 2):
+            return "HOLD"
+        prior, last = frame.iloc[-self.PERIOD - 1:-1], frame.iloc[-1]
+        if last["volume"] < self.VOLUME_MULTIPLIER * prior["volume"].mean():
+            return "HOLD"
+        if held:
+            return "EXIT_LONG" if last["close"] < prior["low"].min() else "HOLD"
+        return "LONG" if last["close"] > prior["high"].max() else "HOLD"
+
     def generate_signal_series(self, df: pd.DataFrame, symbol: str) -> pd.Series:
         """Return the actionable signal for every bar (single indicator pass)."""
         if self._normalize_symbol(symbol) not in self._BTC_SYMBOLS:

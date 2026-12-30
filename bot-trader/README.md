@@ -40,6 +40,10 @@ bot-trader correr SPY --enviar   # envía la orden a la cuenta simulada
 | `broker.py` | Hablar con Alpaca |
 | `bot.py` | Unir todo y anotar cada decisión en `data/diario.jsonl` |
 
+## El bot intradía
+
+[`intradia/`](intradia/) es el bot que corre en el servidor desde agosto, corregido. Opera cinco activos durante el día. Los dos se conservan mientras se decide B-1 y B-2.
+
 ## Límites actuales
 
 - Maneja un activo a la vez, con datos diarios y sin posiciones en corto.

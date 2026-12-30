@@ -36,6 +36,22 @@ class MeanReversionStrategy:
             return "HOLD"
         return str(series.iloc[-1])
 
+    def decide(self, df: pd.DataFrame, symbol: str, held: bool) -> str:
+        """Señal de la última vela según lo que la cuenta tiene de verdad.
+
+        ``generate_signals`` imagina la posición recorriendo las velas. Como esa
+        ventana se mueve, puede creer que está en corto cuando hay una compra.
+        """
+        threshold = self.THRESHOLDS.get(self._normalize_symbol(symbol))
+        close = self._extract_close(df)
+        if threshold is None or close is None or len(close) < self.PERIOD + 1:
+            return "HOLD"
+        window = close.iloc[-self.PERIOD:]
+        price, mean = float(close.iloc[-1]), float(window.mean())
+        if held:
+            return "EXIT_LONG" if price >= mean else "HOLD"
+        return "LONG" if price < mean - threshold * float(window.std(ddof=0)) else "HOLD"
+
     def generate_signal_series(self, df: pd.DataFrame, symbol: str) -> pd.Series:
         """
         Return the actionable signal for every bar (single indicator pass).

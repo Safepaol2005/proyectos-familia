@@ -51,13 +51,15 @@ class Portfolio:
 
     MAX_DRAWDOWN_FRACTION: float = 0.10  # Halt if equity falls >10% from peak
 
-    def __init__(self, api: tradeapi.REST) -> None:
+    def __init__(self, api: tradeapi.REST, peak_equity: float | None = None) -> None:
         """
         Args:
             api: Authenticated Alpaca REST client.
+            peak_equity: Máximo capital ya registrado. Sin él, cada reinicio
+                olvidaría el máximo y el freno de emergencia empezaría de cero.
         """
         self.api = api
-        self.peak_equity: float | None = None
+        self.peak_equity: float | None = peak_equity
         self.halt_trading: bool = False
 
     def get_equity(self) -> float:

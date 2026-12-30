@@ -52,6 +52,23 @@ class TrendFollowingStrategy:
             return "HOLD"
         return str(series.iloc[-1])
 
+    def decide(self, df: pd.DataFrame, symbol: str, held: bool) -> str:
+        """Señal de la última vela según lo que la cuenta tiene de verdad.
+
+        Entra solo en el cruce. Sale mientras la media rápida esté por debajo:
+        si el bot estaba apagado durante el cruce, no se queda con la compra.
+        """
+        close = self._extract_close(df)
+        if (self._normalize_symbol(symbol) not in self.SUPPORTED_SYMBOLS
+                or close is None or len(close) < self.SLOW_PERIOD + 1):
+            return "HOLD"
+        fast = close.ewm(span=self.FAST_PERIOD, adjust=False).mean()
+        slow = close.ewm(span=self.SLOW_PERIOD, adjust=False).mean()
+        if held:
+            return "EXIT_LONG" if fast.iloc[-1] < slow.iloc[-1] else "HOLD"
+        crossed = fast.iloc[-2] <= slow.iloc[-2] and fast.iloc[-1] > slow.iloc[-1]
+        return "LONG" if crossed else "HOLD"
+
     def generate_signal_series(self, df: pd.DataFrame, symbol: str) -> pd.Series:
         """Return the actionable signal for every bar (single indicator pass)."""
         if self._normalize_symbol(symbol) not in self.SUPPORTED_SYMBOLS:

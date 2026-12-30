@@ -9,7 +9,7 @@
 
 ## Bot trader
 
-> En el servidor ya corren `trader-bot_engine-1` y `trader-bot_reporter-1`, una versión anterior. Antes de la tarea 4 hay que traer ese código (sin claves), saber si usa la cuenta simulada y medirlo. Con eso se decide qué se conserva de cada uno. No conviene tener dos bots en la misma cuenta.
+> En el servidor corren `trader-bot_engine-1` y `trader-bot_reporter-1`, en la cuenta simulada. Su versión corregida está en [`bot-trader/intradia/`](../bot-trader/intradia/). Dos bots no pueden operar la misma cuenta: para probar otro, crea una cuenta simulada aparte.
 
 - [ ] **4. 🟢 Conecta tu cuenta *Paper Only*.** Pon las claves en `.env`.
 

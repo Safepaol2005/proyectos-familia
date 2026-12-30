@@ -1,8 +1,10 @@
 FROM python:3.10-slim
-
 WORKDIR /app
-
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+COPY bot ./bot
+COPY tests ./tests
 
-COPY . .
+RUN useradd --no-create-home app && mkdir /data && chown app /data
+USER app
+CMD ["python", "bot/main.py"]
