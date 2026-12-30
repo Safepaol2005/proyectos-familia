@@ -81,7 +81,9 @@ jobs:
       - name: Publicar el sitio
         env: { SITIO: finanzas.localhost, URL: "https://finanzas.localhost:8443", OTRO: "https://localhost:8443", CURL_EXTRA: -k }
         run: |
-          printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh
+          # Repetir un nombre no debe duplicarlo: Caddy lo rechazaría.
+          printf 'ana\nclave-de-prueba\nclave-de-prueba\nana\nluis\notra-clave-larga\notra-clave-larga\n\n' | bash despliegue/publicar.sh
+          test "$(grep -c 'ana [$]2' /tmp/bot/caddy/Caddyfile)" = 1
           # Una segunda vez no debe duplicar el sitio.
           if printf 'ana\nclave-de-prueba\nclave-de-prueba\n\n' | bash despliegue/publicar.sh; then exit 1; fi
           test "$(grep -c '^finanzas.localhost {' /tmp/bot/caddy/Caddyfile)" = 1
