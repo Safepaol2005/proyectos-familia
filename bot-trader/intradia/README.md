@@ -1,11 +1,11 @@
 # Bot intradía
 
-Opera SPY, QQQ, BTC, GLD y USO en la **cuenta simulada** de Alpaca. Viene de `sapalacioso/Trader` y corre en el servidor desde agosto de 2026. Esta es la versión corregida.
+Opera SPY, QQQ, GLD y USO en la **cuenta simulada** de Alpaca. Viene de `sapalacioso/Trader` y corre en el servidor desde agosto de 2026. Esta es la versión corregida.
 
 | Activo | Velas | Idea |
 |---|---|---|
 | SPY, QQQ | 15 minutos | Compra tras una caída fuerte y vende al volver al promedio |
-| BTC | 1 hora | Compra si rompe el máximo reciente con mucho volumen |
+| BTC (apagado) | 1 hora | Compra si rompe el máximo reciente con mucho volumen |
 | GLD, USO | 4 horas | Compra cuando el promedio corto cruza por encima del largo |
 
 ## Qué se corrigió
@@ -22,6 +22,7 @@ Las ideas y sus parámetros no cambiaron. Cambió cómo se ejecutan.
 | Enviaba órdenes antes de abrir la bolsa | Solo con la bolsa abierta. BTC opera siempre |
 | Pedía 180 días de precios cada minuto | Una vez por vela, y solo los días que necesita |
 | Intentaba ventas en corto que Alpaca rechaza con fracciones | Solo compras |
+| Nunca pudo operar BTC: pedía una dirección que Alpaca no reconoce y fallaba siempre (301 intentos de compra) | La dirección es correcta. BTC queda apagado hasta decidir B-1; se enciende con `TRADER_ACTIVOS` |
 | Aceptaba cualquier dirección de Alpaca | Se niega a arrancar si no es la cuenta simulada |
 
 El 1 % sale del límite de riesgo que el bot ya declaraba y no aplicaba. Es un punto de partida: cambiarlo es parte de la decisión B-2.
@@ -52,7 +53,36 @@ Qué dice y qué no:
 - **Las correcciones no hacen ganar más.** Hacen que el bot haga lo que dice y limitan un accidente.
 - **Ninguna estrategia muestra una ventaja clara** en el periodo honesto. SPY y QQQ quedan en cero; BTC y USO pierden.
 - Perdió menos que mantener porque el mercado cayó y el bot pasa mucho tiempo sin comprar. En un mercado que sube ocurriría lo contrario.
-- La simulación del bot anterior no es exacta: el real perdió 542 dólares hasta el 26 de diciembre y nunca operó BTC. Decidía con velas a medio formar, y eso no se puede reproducir con velas cerradas.
+- La simulación del bot anterior no es exacta: el real perdió 542 dólares hasta el 26 de diciembre y nunca operó BTC. Decidía con velas a medio formar, y eso no se puede reproducir con velas cerradas. Lo de BTC era un error, explicado arriba.
+
+### ¿Y si hubiera estado trabajando desde el 12 de agosto?
+
+`bot/repetir.py` corre el código real del bot sobre los precios de cada momento, contra una cuenta de mentira. Resultado hasta el 29 de diciembre de 2026, en dólares sobre 100.000:
+
+| Versión | Resultado | Peor caída |
+|---|---|---|
+| **Bot anterior, resultado real** | **−788** | −5,1 % |
+| Corregido | −2.738 | −5,9 % |
+| Corregido, sin pérdida máxima por operación | −2.670 | −5,9 % |
+| Corregido, solo SPY y QQQ | +84 | −2,7 % |
+| Corregido, con BTC | −5.155 | −10,4 % |
+
+Por activo:
+
+| Activo | Anterior, real | Corregido |
+|---|---|---|
+| SPY | −619 | +108 |
+| QQQ | +181 | −23 |
+| USO | −578 | −2.823 |
+
+- **Las correcciones no habrían dado más dinero.** En SPY y QQQ habrían ayudado un poco. USO lo borra, con solo tres operaciones.
+- Tres operaciones son muy pocas para juzgar USO. En octubre el bot anterior compró y vendió con horas de diferencia y ganó 541 donde el corregido pierde.
+- "Solo SPY y QQQ" se ve mejor porque ya sabemos qué pasó. No es prueba de que vaya a ganar.
+- La suma por activo del bot anterior no da −788 porque anotaba precios estimados, no los de la venta.
+
+```bash
+docker compose run --rm trader python bot/repetir.py --desde 2026-08-12
+```
 
 ## Ponerlo en el servidor
 
