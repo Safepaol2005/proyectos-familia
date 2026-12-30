@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bot"))
 pytest.importorskip("alpaca_trade_api")
@@ -48,6 +49,8 @@ class Api:
                    current_price=90) for s, (q, pl) in self.pos.items()]
 
     def get_position(self, s):
+        if "/" in s:  # así responde Alpaca de verdad
+            raise requests.HTTPError("404 Client Error: Not Found for url")
         for p in self.list_positions():
             if p.symbol == s:
                 return p
@@ -56,7 +59,11 @@ class Api:
 
     def list_orders(self, **k): return []
     def submit_order(self, **k): self.compras.append(k); return NS(filled_avg_price=None)
-    def close_position(self, s): self.cierres.append(s)
+
+    def close_position(self, s):
+        if "/" in s:
+            raise requests.HTTPError("404")
+        self.cierres.append(s)
 
 
 @pytest.fixture(autouse=True)
@@ -198,3 +205,25 @@ def test_la_comparacion_llena_en_la_apertura_siguiente():
     r = simular(df, "SPY", c, True, 150)
     # compra a 85 (la apertura tras la caída a 80), nunca a 80
     assert r["ops"] == 1 and 0 < r["total"] < 20_000 / 80 * (101 / 85 - 1) * 85
+
+
+def test_bitcoin_se_puede_comprar_y_vender():
+    # El bot original pedía /positions/BTC/USD, recibía 404 y nunca pudo operarlo.
+    sube = velas([*RUIDO, 120], 60)
+    sube.iloc[-1, sube.columns.get_loc("volume")] = 500
+    api = Api(sube)
+    procesar(api, symbol="BTC/USD", abierta=False)
+    assert [c["symbol"] for c in api.compras] == ["BTCUSD"]
+    baja = velas([*RUIDO, 80], 60)
+    baja.iloc[-1, baja.columns.get_loc("volume")] = 500
+    api = Api(baja, {"BTCUSD": (0.2, -10)})
+    procesar(api, symbol="BTC/USD", abierta=False)
+    assert api.cierres == ["BTCUSD"]
+
+
+def test_elegir_activos():
+    assert list(bot.select_symbols(universo(), bot.DEFAULT_SYMBOLS)) == ["SPY", "QQQ", "GLD", "USO"]
+    assert list(bot.select_symbols(universo(), "qqq, spy")) == ["QQQ", "SPY"]
+    for malo in ("SPY,TSLA", " , "):
+        with pytest.raises(RuntimeError, match="TRADER_ACTIVOS"):
+            bot.select_symbols(universo(), malo)

@@ -11,17 +11,9 @@ from alpaca_trade_api.rest import APIError
 logger = logging.getLogger(__name__)
 
 
-def _symbol_candidates(symbol: str) -> list[str]:
-    """Return unique ticker forms (slash vs compact crypto symbols)."""
-    candidates = [symbol, symbol.replace("/", ""), symbol.replace("-", "/")]
-    seen: set[str] = set()
-    unique: list[str] = []
-    for candidate in candidates:
-        if candidate in seen:
-            continue
-        seen.add(candidate)
-        unique.append(candidate)
-    return unique
+def _position_symbol(symbol: str) -> str:
+    """``BTC/USD`` -> ``BTCUSD``. La barra rompe la dirección de Alpaca (404)."""
+    return symbol.replace("/", "").replace("-", "")
 
 
 def _is_missing_position(exc: APIError) -> bool:
@@ -106,8 +98,8 @@ class Portfolio:
         """
         Fetch the live Alpaca position for one symbol.
 
-        Queries ``GET /v2/positions/{symbol}`` (not the bulk list). Tries slash
-        and compact crypto tickers (``BTC/USD`` vs ``BTCUSD``). Returns
+        Queries ``GET /v2/positions/{symbol}`` (not the bulk list), always with
+        the compact crypto ticker (``BTCUSD``). Returns
         ``None`` when Alpaca reports no open position (HTTP 404).
 
         Args:
@@ -116,20 +108,12 @@ class Portfolio:
         Returns:
             Position details including ``qty``, or ``None`` if flat.
         """
-        last_missing: APIError | None = None
-        for candidate in _symbol_candidates(symbol):
-            try:
-                position = self.api.get_position(candidate)
-            except APIError as exc:
-                if _is_missing_position(exc):
-                    last_missing = exc
-                    continue
-                raise
-            return _position_payload(position)
-
-        if last_missing is not None:
-            logger.debug("No Alpaca position for %s: %s", symbol, last_missing)
-        return None
+        try:
+            return _position_payload(self.api.get_position(_position_symbol(symbol)))
+        except APIError as exc:
+            if _is_missing_position(exc):
+                return None
+            raise
 
     def check_circuit_breaker(self) -> bool:
         """

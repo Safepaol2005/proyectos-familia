@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 
 import pandas as pd
+import requests
 from alpaca_trade_api.rest import APIError, TimeFrame, TimeFrameUnit
 
 import main as bot
@@ -39,6 +40,11 @@ class CuentaDeMentira:
         self.posiciones: dict[str, list[float]] = {}  # símbolo -> [cantidad, precio de entrada]
         self.operaciones: list[dict] = []
         self.ahora: pd.Timestamp | None = None
+
+    @staticmethod
+    def _sin_barra(symbol: str) -> None:
+        if "/" in symbol:  # igual que Alpaca: la barra rompe la dirección
+            raise requests.HTTPError("404 Client Error: Not Found for url")
 
     @staticmethod
     def _s(symbol: str) -> str:
@@ -77,12 +83,13 @@ class CuentaDeMentira:
     def _posicion(self, s):
         q, entrada = self.posiciones[s]
         p = self.precio(s)
-        return NS(symbol=s, qty=q, market_value=q * p, avg_entry_price=entrada,
+        return NS(symbol=s.replace("/", ""), qty=q, market_value=q * p, avg_entry_price=entrada,
                   current_price=p, unrealized_pl=(p - entrada) * q)
 
     def list_positions(self): return [self._posicion(s) for s in self.posiciones]
 
     def get_position(self, symbol):
+        self._sin_barra(symbol)
         if self._s(symbol) not in self.posiciones:
             raise APIError({"message": "position does not exist", "code": 40410000})
         return self._posicion(self._s(symbol))
@@ -100,6 +107,7 @@ class CuentaDeMentira:
         return NS(filled_avg_price=p)
 
     def close_position(self, symbol):
+        self._sin_barra(symbol)
         s = self._s(symbol)
         q, entrada = self.posiciones.pop(s)
         p = self.precio(s) * (1 - self._costo(s))
@@ -160,11 +168,16 @@ def main() -> None:
         cuartos[s] = (velas[s, str(cuarto)] if (s, str(cuarto)) in velas
                       else descargar(real, s, cuarto, c["crypto"], inicio, fin))
 
-    for nombre, limite, costo, cripto in (("corregido", True, 0.0005, 0.0025),
-                                          ("sin limite de perdida", False, 0.0005, 0.0025),
-                                          ("corregido sin costos", True, 0.0, 0.0)):
+    normales = bot.DEFAULT_SYMBOLS
+    for nombre, activos, limite, costo, cripto in (
+        ("corregido", normales, True, 0.0005, 0.0025),
+        ("sin limite de perdida", normales, False, 0.0005, 0.0025),
+        ("sin costos", normales, True, 0.0, 0.0),
+        ("solo SPY y QQQ", "SPY,QQQ", True, 0.0005, 0.0025),
+        ("con BTC", ",".join(uni), True, 0.0005, 0.0025),
+    ):
         api = CuentaDeMentira(velas, cuartos, 100_000.0, costo, cripto)
-        curva = repetir(api, uni, desde, hasta, limite)
+        curva = repetir(api, bot.select_symbols(uni, activos), desde, hasta, limite)
         cerradas = [o for o in api.operaciones if "venta" in o]
         ganan = [o for o in cerradas if o["resultado"] > 0]
         print(f"\n== {nombre}: capital {curva.iloc[-1]:.0f} ({curva.iloc[-1] - 100_000:+.0f}), "

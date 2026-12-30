@@ -73,6 +73,9 @@ ERROR_BACKOFF_SECONDS = 120
 # Segundos que se esperan tras cerrar una vela para que Alpaca la publique.
 BAR_SETTLE_SECONDS = 60
 PAPER_HOST = "paper-api.alpaca.markets"
+# BTC queda fuera: el bot original nunca pudo operarlo por un error, y agregarlo
+# ahora es una decisión de estrategia (B-1), no una corrección.
+DEFAULT_SYMBOLS = "SPY,QQQ,GLD,USO"
 
 ENTRY_SIGNALS = frozenset({"LONG", "SHORT"})
 # EXIT_STOP: salida por pérdida máxima, no por la estrategia.
@@ -411,6 +414,15 @@ def build_universe(
             "min_bars": trend_uso.SLOW_PERIOD + ATR_BUFFER_BARS,
         },
     }
+
+
+def select_symbols(universe: dict[str, dict[str, Any]], raw: str) -> dict[str, dict[str, Any]]:
+    """Deja solo los activos de ``raw``, por ejemplo ``SPY,QQQ``."""
+    wanted = [item.strip().upper() for item in raw.split(",") if item.strip()]
+    unknown = [item for item in wanted if item not in universe]
+    if unknown or not wanted:
+        raise RuntimeError(f"TRADER_ACTIVOS no es válido: {raw!r}. Opciones: {', '.join(universe)}")
+    return {symbol: universe[symbol] for symbol in wanted}
 
 
 def _broker_symbol(symbol: str) -> str:
@@ -778,20 +790,8 @@ def _execute_exit(
     profit_loss = float(existing.get("unrealized_pl", 0.0))
     qty = abs(float(existing.get("qty", 0.0)))
 
-    # Try slash and compact crypto symbols for close_position.
-    close_candidates = [symbol, broker_symbol]
-    last_error: Exception | None = None
-    for candidate in dict.fromkeys(close_candidates):  # preserve order, unique
-        try:
-            api.close_position(candidate)
-            last_error = None
-            break
-        except APIError as exc:
-            last_error = exc
-            continue
-
-    if last_error is not None:
-        raise last_error
+    # Siempre sin barra: "BTC/USD" en la dirección da 404 y la venta no saldría.
+    api.close_position(broker_symbol)
 
     append_trade_log(
         instrument=symbol,
@@ -970,7 +970,11 @@ def main(argv: list[str] | None = None) -> None:
     momentum = MomentumBreakoutStrategy()
     trend_gld = TrendFollowingStrategy(fast_ema=20, slow_ema=100)
     trend_uso = TrendFollowingStrategy(fast_ema=9, slow_ema=50)
-    universe = build_universe(mean_reversion, momentum, trend_gld, trend_uso)
+    universe = select_symbols(
+        build_universe(mean_reversion, momentum, trend_gld, trend_uso),
+        os.getenv("TRADER_ACTIVOS") or DEFAULT_SYMBOLS,
+    )
+    logger.info("Activos: %s", ", ".join(universe))
 
     last_daily_pnl_log_at = load_last_daily_pnl_log_time(DAILY_PNL_CSV)
     schedule = Schedule()

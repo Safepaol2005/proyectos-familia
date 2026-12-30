@@ -55,6 +55,7 @@ services:
       ALPACA_BASE_URL: https://paper-api.alpaca.markets
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
       TRADER_DATA: /data
+      TRADER_ACTIVOS: ${TRADER_ACTIVOS:-}
     volumes:
       - datos_trader:/data
     mem_limit: 256m
