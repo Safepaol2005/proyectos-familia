@@ -26,13 +26,15 @@ while true; do
   read -rp "Nombre de usuario (Enter para terminar): " nombre
   [ -n "$nombre" ] || break
   [[ $nombre =~ ^[a-z0-9-]+$ ]] || { echo "Usa solo minúsculas, números y guion."; continue; }
-  read -rsp "Clave (no se ve al escribir): " c1; echo
+  if grep -qP "^\t\t$nombre " <<<"$USUARIOS"; then echo "$nombre ya está. Escribe otro, o Enter para terminar."; continue; fi
+  read -rsp "Clave de $nombre, mínimo 12 caracteres (no se ve al escribir): " c1; echo
   read -rsp "Repítela: " c2; echo
   [ "$c1" = "$c2" ] || { echo "No coinciden."; continue; }
   [ ${#c1} -ge 12 ] || { echo "Usa al menos 12 caracteres."; continue; }
   cifrada=$(printf '%s\n' "$c1" | docker exec -i "$CADDY" caddy hash-password | tail -n 1 | tr -d '\r')
   [[ $cifrada == '$2'* ]] || fallar "Caddy no pudo cifrar la clave"
   USUARIOS+="${USUARIOS:+$'\n'}"$'\t\t'"$nombre $cifrada"
+  echo "Listo, $nombre quedó agregado. Si no falta nadie más, pulsa Enter."
 done
 unset c1 c2
 [ -n "$USUARIOS" ] || fallar "hace falta al menos un usuario"

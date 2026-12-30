@@ -10,7 +10,7 @@ internet ──443──> caddy ─┤
 
 > **No registren gastos reales hasta tener copias de seguridad.** Es la decisión I-1, en [`tareas/edicson.md`](../tareas/edicson.md).
 
-> **n8n está en uso.** Solo el paso 5 lo interrumpe, unos segundos, y una única vez. Avísale a quien use el bot antes de correrlo.
+> **n8n y adherencia están en uso.** Ningún paso de esta guía los apaga ni los recrea. Si uno te lo pide, algo va mal: detente.
 
 ## Una sola vez
 
@@ -43,11 +43,7 @@ internet ──443──> caddy ─┤
    curl -s http://127.0.0.1:8000/salud
    ```
 
-5. **Prepara Caddy.** Atendía solo a n8n, con un comando fijo que no admite más sitios. Este programa lo pasa a un archivo, `/root/edificio-bot/caddy/Caddyfile`. Recrea Caddy, pero no n8n ni su base. Si n8n no responde igual, vuelve a como estaba.
-
-   ```bash
-   bash despliegue/preparar-caddy.sh
-   ```
+5. **Revisa cómo arranca Caddy.** En `vps-edificio` ya usa un Caddyfile desde el 28 de diciembre, cuando se instaló la aplicación de adherencia. **Salta al paso 6.** `preparar-caddy.sh` solo sirve en un servidor donde Caddy atienda a n8n con un comando fijo.
 
 6. **Publica el sitio.** El programa pide un nombre y una clave por persona. Guarda una copia del Caddyfile, agrega el sitio, recarga Caddy y comprueba que n8n siga igual. Si algo falla, deja todo como estaba.
 
