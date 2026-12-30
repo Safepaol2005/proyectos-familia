@@ -43,7 +43,8 @@ def test_coincide_con_el_codigo_que_corre_en_vivo(symbol, minimo, monkeypatch):
     q = precios(96 * 150, 15, 0.001, 5)
     # IEX no publica velas cuando nadie negocia: suelen faltar antes de la apertura.
     hueco = np.random.default_rng(1).random(len(q)) < 0.4
-    q = q[~(hueco & ((q.index.hour < 13) | ((q.index.hour == 13) & (q.index.minute < 30))))]
+    if not c["crypto"]:  # bitcoin se negocia sin pausa
+        q = q[~(hueco & ((q.index.hour < 13) | ((q.index.hour == 13) & (q.index.minute < 30))))]
     v = (q if c["minutes"] == 15 else q.resample(f"{c['minutes']}min").agg(
         {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna())
     api = CuentaDeMentira({(symbol, str(c["timeframe"])): v}, {symbol: q, "SPY": q},
