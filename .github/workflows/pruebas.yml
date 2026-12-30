@@ -38,6 +38,17 @@ jobs:
       - run: pip install -e ".[${{ matrix.extras }}]"
       - run: pytest
 
+  trader-intradia:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot-trader/intradia
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t trader .
+      # Dentro de la misma imagen que se usa en el servidor.
+      - run: docker run --rm --user root trader sh -c "pip install -q pytest && python -m pytest -q tests"
+
   # Imita el servidor: un Caddy que ya existe, en su propia red, publica la API.
   contenedores:
     runs-on: ubuntu-latest
