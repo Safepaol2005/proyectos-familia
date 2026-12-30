@@ -34,6 +34,26 @@ docker compose run --rm trader python bot/comparar.py --dias 365
 
 Compara la versión anterior, la corregida y comprar y mantener. Mira sobre todo el periodo "despues": los parámetros se eligieron con precios anteriores, así que "antes" siempre se ve mejor de lo que es.
 
+### Resultado del 29 de diciembre de 2026
+
+Ganancia o pérdida en dólares sobre 100.000, con 0,05 % de costo por orden. Cada activo se simuló por separado.
+
+| Activo | Antes del 12 de agosto: anterior / corregido / mantener | Después: anterior / corregido / mantener |
+|---|---|---|
+| SPY | 979 / 742 / 2.272 | 15 / 41 / −948 |
+| QQQ | 3.371 / 1.744 / 3.165 | 275 / −21 / −1.357 |
+| BTC | −3.816 / −3.602 / −6.255 | −1.801 / −1.753 / −4.881 |
+| GLD | 0 / 0 / −2.955 | 0 / 0 / −3.999 |
+| USO | −9 / −9 / 1.587 | −2.702 / −2.881 / 1.020 |
+| **Total** | **524 / −1.125 / −2.186** | **−4.213 / −4.613 / −10.164** |
+
+Qué dice y qué no:
+
+- **Las correcciones no hacen ganar más.** Hacen que el bot haga lo que dice y limitan un accidente.
+- **Ninguna estrategia muestra una ventaja clara** en el periodo honesto. SPY y QQQ quedan en cero; BTC y USO pierden.
+- Perdió menos que mantener porque el mercado cayó y el bot pasa mucho tiempo sin comprar. En un mercado que sube ocurriría lo contrario.
+- La simulación del bot anterior no es exacta: el real perdió 542 dólares hasta el 26 de diciembre y nunca operó BTC. Decidía con velas a medio formar, y eso no se puede reproducir con velas cerradas.
+
 ## Ponerlo en el servidor
 
 Los dos bots no pueden operar la misma cuenta a la vez. Las compras abiertas no se pierden: el nuevo pregunta a la cuenta qué tiene.
