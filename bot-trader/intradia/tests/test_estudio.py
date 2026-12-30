@@ -41,8 +41,11 @@ def test_coincide_con_el_codigo_que_corre_en_vivo(symbol, minimo, monkeypatch):
     monkeypatch.setattr(bot, "append_trade_log", lambda **_: None)
     c = universo()[symbol]
     q = precios(96 * 150, 15, 0.001, 5)
+    # IEX no publica velas cuando nadie negocia: suelen faltar antes de la apertura.
+    hueco = np.random.default_rng(1).random(len(q)) < 0.4
+    q = q[~(hueco & ((q.index.hour < 13) | ((q.index.hour == 13) & (q.index.minute < 30))))]
     v = (q if c["minutes"] == 15 else q.resample(f"{c['minutes']}min").agg(
-        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}))
+        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna())
     api = CuentaDeMentira({(symbol, str(c["timeframe"])): v}, {symbol: q, "SPY": q},
                           100_000.0, 0.0005, 0.0025)
     desde = pd.Timestamp("2026-04-15", tz="UTC")

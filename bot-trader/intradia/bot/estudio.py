@@ -97,7 +97,8 @@ def simular(velas: pd.DataFrame, minutos: int, edad: int, cuartos: pd.DataFrame,
             efectivo += q * p * (1 - costo)
             ops[-1] |= {"venta": t[j], "resultado": (p * (1 - costo) - entrada) * q, "limite": True}
             q, vetado = 0.0, codigo[j]
-        if i >= 0 and i != evaluada and t[j] - fin[i] <= edad * MINUTO:
+        # El bot decide un minuto después de cerrar la vela, y esa demora cuenta.
+        if i >= 0 and i != evaluada and t[j] + MINUTO - fin[i] <= edad * MINUTO:
             evaluada = i
             if q and vender[i]:
                 efectivo += q * p * (1 - costo)
@@ -216,7 +217,7 @@ def descargar(api, symbol: str, marco, crypto: bool, carpeta: Path, nombre: str)
                 else api.get_bars(symbol, marco, feed="iex", adjustment="split", **k))
         partes.append(normalize_bars_df(bars.df, symbol))
         inicio = hasta
-        time.sleep(0.4)  # la clave la comparte el bot en vivo
+        time.sleep(2 if crypto else 0.5)  # la clave la comparte el bot en vivo
     df = pd.concat([p for p in partes if not p.empty])
     df = df[~df.index.duplicated()].sort_index()
     df.to_csv(ruta)
