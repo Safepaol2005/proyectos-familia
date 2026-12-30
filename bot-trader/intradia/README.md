@@ -27,6 +27,10 @@ Las ideas y sus parámetros no cambiaron. Cambió cómo se ejecutan.
 
 El 1 % sale del límite de riesgo que el bot ya declaraba y no aplicaba. Es un punto de partida: cambiarlo es parte de la decisión B-2.
 
+## ¿Gana dinero?
+
+**No hay evidencia de que gane.** Con cinco años de historia, ninguna de las cinco estrategias tiene una ventaja que no se explique por tener el activo. Ver el [experimento 1](../experimentos/01-resultados.md).
+
 ## Medirlo
 
 ```bash

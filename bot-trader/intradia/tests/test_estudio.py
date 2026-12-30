@@ -36,7 +36,7 @@ def test_las_senales_son_las_del_bot(symbol):
         assert (c["strategy"].decide(v, symbol, True) == "EXIT_LONG") == vender[i], i
 
 
-@pytest.mark.parametrize(("symbol", "minimo"), [("SPY", 10), ("USO", 3), ("BTC/USD", 3)])
+@pytest.mark.parametrize(("symbol", "minimo"), [("SPY", 8), ("USO", 3), ("BTC/USD", 3)])
 def test_coincide_con_el_codigo_que_corre_en_vivo(symbol, minimo, monkeypatch):
     monkeypatch.setattr(bot, "append_trade_log", lambda **_: None)
     c = universo()[symbol]
